@@ -104,9 +104,11 @@ async def test_e2e_video_workflow(tmp_path: Path):
     mp4 = _make_mp4(tmp_path / "e2e.mp4", 4.0)
     orig_hash = hashlib.sha256(mp4.read_bytes()).hexdigest()
 
+    # Match the audio fixture: isolated background speech, no overlapping turns.
     mock_turns = [
-        {"start": 0.0, "end": 4.0, "speaker_id": "SPEAKER_00"},
+        {"start": 0.0, "end": 1.0, "speaker_id": "SPEAKER_00"},
         {"start": 1.0, "end": 2.0, "speaker_id": "SPEAKER_01"},
+        {"start": 2.0, "end": 4.0, "speaker_id": "SPEAKER_00"},
     ]
 
     with patch("app.services.detection_service.detect_speech_segments", return_value=[{"start": 0.0, "end": 4.0}]), \
