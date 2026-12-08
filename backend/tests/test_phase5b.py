@@ -42,9 +42,12 @@ async def test_e2e_audio_workflow(tmp_path: Path):
     wav = _make_wav(tmp_path / "e2e.wav", 4.0)
     orig_hash = hashlib.sha256(wav.read_bytes()).hexdigest()
 
+    # Keep the synthetic background turn separate from the primary speaker
+    # so this workflow tests successful export without bypassing overlap safety.
     mock_turns = [
-        {"start": 0.0, "end": 4.0, "speaker_id": "SPEAKER_00"},
+        {"start": 0.0, "end": 1.0, "speaker_id": "SPEAKER_00"},
         {"start": 1.0, "end": 2.0, "speaker_id": "SPEAKER_01"},
+        {"start": 2.0, "end": 4.0, "speaker_id": "SPEAKER_00"},
     ]
 
     with patch("app.services.detection_service.detect_speech_segments", return_value=[{"start": 0.0, "end": 4.0}]), \
@@ -67,11 +70,12 @@ async def test_e2e_audio_workflow(tmp_path: Path):
             analysis = (await ac.get(f"/api/v1/files/{fid}/analysis")).json()
             iv_id = analysis["intervals"][0]["id"]
 
-            # Approve overlap interval
-            await ac.put(
+            # Approve the isolated background-speaker interval.
+            review_response = await ac.put(
                 f"/api/v1/files/{fid}/reviews/{iv_id}",
-                json={"status": "approved_for_removal", "acknowledge_overlap": True},
+                json={"status": "approved_for_removal"},
             )
+            assert review_response.status_code == 200
             plan = (await ac.post(f"/api/v1/files/{fid}/cut-plan/generate")).json()
             assert plan["validation_status"] == "valid"
 
@@ -130,11 +134,13 @@ async def test_e2e_video_workflow(tmp_path: Path):
 
             analysis = (await ac.get(f"/api/v1/files/{fid}/analysis")).json()
             iv_id = analysis["intervals"][0]["id"]
-            await ac.put(
+            review_response = await ac.put(
                 f"/api/v1/files/{fid}/reviews/{iv_id}",
-                json={"status": "approved_for_removal", "acknowledge_overlap": True},
+                json={"status": "approved_for_removal"},
             )
-            await ac.post(f"/api/v1/files/{fid}/cut-plan/generate")
+            assert review_response.status_code == 200
+            plan = (await ac.post(f"/api/v1/files/{fid}/cut-plan/generate")).json()
+            assert plan["validation_status"] == "valid"
 
             exp = (await ac.post(f"/api/v1/files/{fid}/export")).json()
             ejid = exp["job_id"]
