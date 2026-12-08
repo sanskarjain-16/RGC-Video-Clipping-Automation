@@ -124,10 +124,14 @@ def update_decision(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Low-confidence intervals cannot be approved for removal. Review or edit the interval manually first.",
             )
-        if iv.get("is_overlap") and not acknowledge_overlap:
+        if iv.get("is_overlap"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Overlap interval requires explicit acknowledgement before approval.",
+                detail=(
+                    "Overlapping speech cannot be approved for removal because the "
+                    "primary speaker may be removed too. Create or trim a non-overlapping "
+                    "manual interval first."
+                ),
             )
 
     state = _load_raw_state(file_id)
@@ -157,8 +161,15 @@ def bulk_update_decisions(
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot bulk-approve main-speaker-only intervals.")
             if iv.get("confidence") == "low":
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot bulk-approve uncertain (low-confidence) intervals.")
-            if iv.get("is_overlap") and not acknowledge_overlap:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Bulk approval of overlap intervals requires explicit acknowledgement.")
+            if iv.get("is_overlap"):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=(
+                        "Overlapping speech cannot be bulk-approved because the primary "
+                        "speaker may be removed too. Create or trim non-overlapping "
+                        "manual intervals first."
+                    ),
+                )
 
     state = _load_raw_state(file_id)
     _push_undo(state)
