@@ -119,6 +119,11 @@ def update_decision(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Main-speaker-only intervals cannot be approved for removal.",
             )
+        if iv.get("confidence") == "low":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Low-confidence intervals cannot be approved for removal. Review or edit the interval manually first.",
+            )
         if iv.get("is_overlap") and not acknowledge_overlap:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
