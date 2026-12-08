@@ -139,12 +139,15 @@ def test_overlap_and_protection_rules():
     ov_fail = client.put(f"/api/v1/files/{file_id}/reviews/iv-overlap", json={"status": "approved_for_removal"})
     assert ov_fail.status_code == 400
 
-    # Overlap with acknowledgement succeeds
-    ov_ok = client.put(
+    # Acknowledgement must not bypass primary-speaker protection.
+    ov_acknowledged = client.put(
         f"/api/v1/files/{file_id}/reviews/iv-overlap",
         json={"status": "approved_for_removal", "acknowledge_overlap": True},
     )
-    assert ov_ok.status_code == 200
+    assert ov_acknowledged.status_code == 400
+    assert "primary speaker may be removed" in ov_acknowledged.json()["detail"]
+    current = client.get(f"/api/v1/files/{file_id}/reviews")
+    assert current.json()["decisions"]["iv-overlap"] == "pending_review"
 
     # Dominant speaker cannot be approved
     dom_fail = client.put(f"/api/v1/files/{file_id}/reviews/iv-dom", json={"status": "approved_for_removal"})
