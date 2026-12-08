@@ -58,10 +58,14 @@ def test_cut_plan_merging_retained_and_stale():
     assert p0.json()["validation_status"] == "empty"
     assert p0.json()["total_retained_duration"] == 20.0
 
-    # Approve adjacent (iv-1, iv-2), overlap (iv-3), end-at-duration (iv-4), reject iv-reject
+    # Approve only non-overlapping intervals; the overlap remains protected.
     client.put(f"/api/v1/files/{fid}/reviews/iv-1", json={"status": "approved_for_removal"})
     client.put(f"/api/v1/files/{fid}/reviews/iv-2", json={"status": "approved_for_removal"})
-    client.put(f"/api/v1/files/{fid}/reviews/iv-3", json={"status": "approved_for_removal", "acknowledge_overlap": True})
+    overlap_response = client.put(
+        f"/api/v1/files/{fid}/reviews/iv-3",
+        json={"status": "approved_for_removal", "acknowledge_overlap": True},
+    )
+    assert overlap_response.status_code == 400
     client.put(f"/api/v1/files/{fid}/reviews/iv-4", json={"status": "approved_for_removal"})
     client.put(f"/api/v1/files/{fid}/reviews/iv-reject", json={"status": "rejected_keep"})
 
@@ -76,10 +80,10 @@ def test_cut_plan_merging_retained_and_stale():
     assert d["is_stale"] is False
     assert d["plan_version"] == 2
     assert d["validation_status"] == "valid"
-    assert len(d["removal_ranges"]) == 3  # [0,4], [10,12], [18,20]
-    assert d["total_removal_duration"] == 8.0
-    assert d["total_retained_duration"] == 12.0
-    assert len(d["warnings"]) == 1  # overlap warning
+    assert len(d["removal_ranges"]) == 2  # [0,4] and [18,20]; overlap [10,12] is protected
+    assert d["total_removal_duration"] == 6.0
+    assert d["total_retained_duration"] == 14.0
+    assert d["warnings"] == []
 
     # Delete plan
     del_res = client.delete(f"/api/v1/files/{fid}/cut-plan")
